@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SALVE O BARCO - V24</title>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --sky-top: #6DD5FA;
+            --sky-bottom: #FFFFFF;
+            --sea-top: #1A5F7A;
+            --sea-bottom: #2D9CDB;
+            --title-red: #E74C3C;
+            --ship-grey: #546E7A;
+            --ship-red: #C0392B;
+            --jet-black: #2C3E50;
+            --btn-blue: #3498db;
+            --btn-green: #27ae60;
+            --score-panel-bg: rgba(255, 255, 255, 0.8);
+            --highlight-yellow: #fff3cd;
+            --highlight-border: #ffeeba;
+            --fail-red: #f8d7da;
+            --fail-border: #f5c6cb;
+        }
+        body {
+            margin: 0; padding: 0;
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; background-color: #f0f2f5;
+            font-family: 'Baloo 2', cursive;
+            overflow: hidden;
+        }
+        .app-container {
+            width: 100%; max-width: 420px;
+            height: 100vh; max-height: 100vh;
+            background-color: #fff;
+            display: flex; flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+        .scene-area {
+            flex: 0 0 50%;
+            background: linear-gradient(to bottom, var(--sky-top), var(--sky-bottom));
+            position: relative; overflow: hidden;
+            border-bottom: 2px solid #333;
+        }
+        .title-text {
+            position: absolute; top: 15px; left: 50%; transform: translateX(-50%);
+            color: var(--title-red); font-size: 26px; font-weight: 900;
+            font-family: 'Arial Black', sans-serif; text-transform: uppercase;
+            z-index: 40; text-shadow: 1px 1px 3px rgba(0,0,0,0.2);
+            white-space: nowrap; width: 100%; text-align: center;
+        }
+        .score-panel {
+            position: absolute; top: 110px;
+            background-color: var(--score-panel-bg); padding: 6px 10px;
+            border-radius: 8px; border: 1px solid #ccc; z-index: 50;
+            font-family: 'Consolas', monospace; font-size: 11px;
+            display: none; width: 95px;
+        }
+        #p1-panel { left: 6px; }
+        #p2-panel { right: 6px; }
+        .score-val { float: right; }
+        .score-line { padding: 1px 4px; border-radius: 4px; margin: 1px 0; border: 1px solid transparent; }
+        .score-line.active-round { background-color: var(--highlight-yellow); border-color: var(--highlight-border); font-weight: bold; color: #856404; }
+        .score-line.failed-round { background-color: var(--fail-red); border-color: var(--fail-border); color: #721c24; }
+        .total-line { border-top: 2px solid #999; font-weight: bold; margin-top: 4px; padding-top: 2px; font-size: 12px; }
+        
+        .penalty-center-container {
+            position: absolute;
+            top: 30%; left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 200;
+            pointer-events: none;
+        }
+        .penalty-anim {
+            color: #ff0000;
+            font-size: 60px;
+            font-weight: 900;
+            text-shadow: 2px 2px 10px rgba(0,0,0,0.3);
+            opacity: 0;
+        }
+        @keyframes penaltyFly {
+            0% { transform: scale(0.5); opacity: 0; }
+            20% { transform: scale(1.2); opacity: 1; }
+            80% { transform: scale(1); opacity: 1; }
+            100% { transform: translateY(-100px); opacity: 0; }
+        }
+
+        .jets-container {
+            position: absolute; top: 55px; left: 50%; transform: translateX(-50%);
+            width: 80%; display: flex; justify-content: space-around; z-index: 20;
+        }
+        .jet { font-size: 28px; transition: transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 0.3s; transform-origin: center; }
+        .sea-area {
+            position: absolute; bottom: 0; width: 100%; height: 28%;
+            background: linear-gradient(to bottom, var(--sea-top), var(--sea-bottom));
+            z-index: 10;
+        }
+        #round-player-name {
+            position: absolute; bottom: 25px; left: 50%; transform: translateX(-50%);
+            z-index: 60; color: white; font-weight: 800; text-shadow: 2px 2px 5px rgba(0,0,0,0.6);
+            white-space: nowrap; font-size: 18px; text-transform: uppercase;
+        }
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.98); z-index: 100;
+            display: flex; flex-direction: column; justify-content: flex-start; align-items: center;
+            text-align: center; padding-top: 20px; box-sizing: border-box;
+            overflow-y: auto;
+        }
+        #result-screen { display: none; background: rgba(0,0,0,0.9); color: #333; }
+        #ranking-screen { display: none; background: #f8f9fa; color: #333; }
+        .winner-card {
+            background: white; border: 4px solid var(--jet-black);
+            border-radius: 25px; padding: 25px; width: 85%;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+        }
+        .final-row {
+            display: flex; justify-content: space-between;
+            font-size: 18px; font-weight: bold; margin: 10px 0;
+            padding: 8px; border-bottom: 1px dashed #ccc;
+        }
+        .main-btn {
+            padding: 15px 40px; background-color: var(--btn-green); color: white;
+            border: none; border-radius: 35px; font-weight: bold; cursor: pointer;
+            text-transform: uppercase; box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            margin: 5px 0;
+        }
+        .ship-container {
+            position: absolute; bottom: 70%; left: 50%; transform: translateX(-50%);
+            transition: transform 2.5s ease-in, opacity 2s; z-index: 25;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        .ship-img {
+            width: 170px; height: auto;
+        }
+        .ship-container.sinking {
+    animation: sinkShip 4s ease-in forwards;
+}
+
+@keyframes sinkShip {
+
+    0% {
+        transform: translateX(-50%) rotate(0deg);
+        opacity: 1;
+    }
+
+    15% {
+        transform: translateX(-48%) rotate(-4deg);
+    }
+
+    30% {
+        transform: translateX(-52%) rotate(5deg);
+    }
+
+    45% {
+        transform: translateX(-49%) rotate(-7deg);
+    }
+
+    60% {
+        transform: translate(-50%, 40px) rotate(12deg);
+        opacity: 1;
+    }
+
+    80% {
+        transform: translate(-50%, 120px) rotate(22deg);
+        opacity: 0.7;
+    }
+
+    100% {
+        transform: translate(-50%, 260px) rotate(35deg);
+        opacity: 0;
+    }
+}
+        
+        .fire-container {
+            position: absolute; top: -30px; left: 50%; transform: translateX(-50%);
+            width: 150px; height: 100px; z-index: 30; pointer-events: none;
+        }
+        .fire-emoji {
+            position: absolute; font-size: 35px; display: none;
+            filter: drop-shadow(0 0 5px orange);
+        }
+        #fire-1 { left: 15%; bottom: 10px; font-size: 25px; }
+        #fire-2 { left: 35%; bottom: 25px; font-size: 30px; }
+        #fire-3 { left: 55%; bottom: 15px; font-size: 35px; }
+        #fire-4 { left: 45%; bottom: -5px; font-size: 40px; }
+        #fire-5 { left: 25%; bottom: -25px; font-size: 60px; }
+        
+        .game-area { flex: 1; padding: 5px; display: flex; flex-direction: column; align-items: center; background: white; position: relative; top: -15px; }
+        .word-display { display: flex; gap: 8px; margin: 10px 0; min-height: 45px; } 
+        .letter-slot { width: 32px; height: 40px; border-bottom: 3px solid var(--jet-black); display: flex; justify-content: center; align-items: center; font-size: 24px; font-weight: bold; }
+        
+        .keyboard { display: flex; flex-direction: column; gap: 4px; width: 98%; align-items: center; }
+        .kb-row { display: flex; gap: 4px; justify-content: center; width: 100%; }
+        .key { flex: 1; max-width: 38px; height: 45px; background-color: var(--btn-blue); color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 14px; display: flex; justify-content: center; align-items: center; }
+        .key:disabled { background-color: #d1d8e0; }
+        .key.wide { max-width: 80px; flex: 2; }
+        .backspace-btn { background-color: var(--ship-red) !important; }
+        .ok-btn { background-color: var(--btn-green) !important; }
+        
+        .accent-menu {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.95); border-radius: 8px;
+            display: none; gap: 8px; justify-content: center; align-items: center;
+            z-index: 3000; box-shadow: 0 -5px 20px rgba(0,0,0,0.2);
+        }
+        .accent-key { width: 45px; height: 55px; background: var(--btn-blue); color: white; border: none; border-radius: 6px; font-weight: bold; font-size: 22px; box-shadow: 0 4px 0 #2980b9; }
+
+        #message { font-weight: bold; margin: 5px 0; min-height: 25px; font-size: 16px; width: 100%; text-align: center; }
+        .input-keyboard-container { width: 100%; margin-top: 5px; position: relative; min-height: 160px;  }
+        
+        /* Estilo NOVO para a Tela de Nomes */
+        .name-row { display: flex; width: 90%; align-items: center; gap: 10px; margin-bottom: 10px; }
+        .name-input-box { flex: 1; padding: 10px; border: 3px solid #ccc; border-radius: 12px; font-size: 18px; text-align: left; text-transform: uppercase; background: #fff; min-height: 30px; overflow: hidden; white-space: nowrap; }
+        .name-input-box.active { border-color: var(--btn-blue); background: #eefbff; box-shadow: 0 0 10px rgba(52, 152, 219, 0.3); }
+        .name-confirm-btn { padding: 10px 5px; width: 110px; background-color: var(--jet-black); color: white; border: none; border-radius: 10px; font-weight: bold; font-size: 12px; cursor: pointer; text-transform: uppercase; }
+        .name-confirm-btn.confirmed { background-color: var(--btn-green); }
+
+        /* Estilo ORIGINAL para a Tela da Palavra Secreta */
+        .secret-input-box { width: 85%; padding: 15px; border: 3px solid var(--btn-blue); border-radius: 15px; font-size: 22px; text-align: center; text-transform: uppercase; background: #fff; margin-bottom: 5px; font-weight: bold; }
+        
+        .ranking-table { width: 90%; margin-top: 20px; border-collapse: collapse; background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .ranking-table th { background: var(--jet-black); color: white; padding: 12px; text-align: left; }
+        .ranking-table td { padding: 10px 12px; border-bottom: 1px solid #eee; font-weight: bold; }
+        .ranking-table tr:nth-child(even) { background-color: #f9f9f9; }
+        .pos-col { width: 40px; color: var(--btn-blue); }
+        .score-col { text-align: right; color: var(--title-red); }
+        #explosion-flash {
+    position: absolute;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 500;
+}
+
+@keyframes flashExplosion {
+
+    0% {
+        opacity: 0;
+    }
+
+    20% {
+        opacity: 0.8;
+    }
+
+    100% {
+        opacity: 0;
+    }
+}
+
+@keyframes screenShake {
+
+    0% {
+        transform: translate(0px, 0px);
+    }
+
+    20% {
+        transform: translate(-4px, 2px);
+    }
+
+    40% {
+        transform: translate(4px, -2px);
+    }
+
+    60% {
+        transform: translate(-3px, 1px);
+    }
+
+    80% {
+        transform: translate(3px, -1px);
+    }
+
+    100% {
+        transform: translate(0px, 0px);
+    }
+}
+@keyframes letterPop {
+
+.custom-alert {
+
+    position: fixed;
+
+    top: 35%;
+    left: 50%;
+
+    transform: translate(-50%, -50%);
+
+    background: white;
+
+    border: 5px solid var(--ship-red);
+
+    border-radius: 20px;
+
+    padding: 20px 25px;
+
+    width: 75%;
+
+    font-size: 24px;
+
+    font-weight: 800;
+
+    font-family: 'Baloo 2', cursive;
+
+    color: var(--ship-red);
+
+    text-align: center;
+
+    z-index: 999999;
+
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+
+    display: none;
+}
+
+.custom-alert.show {
+
+    display: block;
+
+    animation: customAlertAnim 1.8s ease forwards;
+}
+
+@keyframes customAlertAnim {
+
+    0% {
+
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.6);
+    }
+
+    15% {
+
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.08);
+    }
+
+    25% {
+
+        transform: translate(-50%, -50%) scale(1);
+    }
+
+    85% {
+
+        opacity: 1;
+    }
+
+    100% {
+
+        opacity: 0;
+        transform: translate(-50%, -60%) scale(0.95);
+    }
+}
+
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div id="custom-alert" class="custom-alert"></div>
+    <div id="start-screen" class="overlay">
+        <h1 style="color: var(--title-red); margin-bottom: 10px; font-size: 42px;">SALVE O BARCO</h1>
+        <div style="margin-bottom: 15px; display: flex; justify-content: center; align-items: center; gap: 20px;">
+    
+    <img 
+        src="https://images.emojiterra.com/google/noto-emoji/unicode-16.0/color/1024px/1f6a2.png" 
+        style="width: 120px; height: auto;"
+    >
+
+    <img 
+        src="https://images.emojiterra.com/google/noto-emoji/unicode-16.0/color/1024px/1f6a2.png" 
+        style="width: 120px; height: auto; transform: scaleX(-1);"
+    >
+
+</div>
+        <p style="font-size: 24px; color: var(--jet-black); max-width: 300px; line-height: 1.0;">Esse jogo é para 2 jogadores.<br><br>Um jogador escolhe uma palavra entre 5 e 7 letras.<br><br>O outro precisa adivinhar antes que seu barco seja afundado.<br><br>Bora para o jogo!</p>
+        <button class="main-btn" onclick="ativarAudioEIniciar()" style="margin-top: 15px;">COMEÇAR</button>
+       <button class="main-btn" onclick="showRanking()" style="background: var(--btn-blue);">
+    VER RANKING
+</button>
+    </div>
+
+    <div id="names-screen" class="overlay" style="display:none;">
+        <h2 style="margin-top: 0;">QUEM VAI JOGAR?</h2>
+        
+        <div style="font-weight: bold; align-self: flex-start; margin-left: 5%; margin-bottom: 2px;">JOGADOR 1:</div>
+        <div class="name-row">
+            <div id="p1-name-display" class="name-input-box active">DIGITE...</div>
+            <button id="p1-confirm-btn" class="name-confirm-btn" onclick="toggleNameConfirm(1)">NOME OK</button>
+        </div>
+
+        <div style="font-weight: bold; align-self: flex-start; margin-left: 5%; margin-bottom: 2px;">JOGADOR 2:</div>
+        <div class="name-row">
+            <div id="p2-name-display" class="name-input-box"></div>
+            <button id="p2-confirm-btn" class="name-confirm-btn" onclick="toggleNameConfirm(2)">NOME OK</button>
+        </div>
+
+        <button id="go-to-game-btn" class="main-btn" onclick="confirmNameStep()" style="margin-bottom: 10px; background-color: #999;">IR PARA O JOGO</button>
+
+        <div class="input-keyboard-container">
+             <div id="names-accent-container" class="accent-menu"></div>
+             <div id="names-keyboard-container"></div>
+        </div>
+    </div>
+
+    <div id="input-screen" class="overlay" style="display:none;">
+        <h2 id="input-instruction">Digite a palavra</h2>
+        <p style="font-weight: bold; font-size: 20px; margin: 2px 0;">O outro jogador não pode ver!</p>
+        <p style="color: var(--ship-red); font-weight: bold; margin-top: 0px;">palavra de 5 a 7 letras</p>
+        <div id="secret-display" class="secret-input-box"></div>
+        <div class="input-keyboard-container">
+            <div id="input-accent-container" class="accent-menu"></div>
+            <div id="input-keyboard-container-inner"></div>
+        </div>
+    </div>
+
+    <div id="result-screen" class="overlay">
+        <div class="winner-card">
+            <h1 id="final-title">FIM DE DUELO</h1>
+            <div style="font-size: 50px; margin-bottom: 15px;">🏆</div>
+            <div class="final-row" style="color: var(--btn-blue);"><span id="res-p1-name">P1</span><span id="final-p1">0</span></div>
+            <div class="final-row" style="color: var(--title-red);"><span id="res-p2-name">P2</span><span id="final-p2">0</span></div>
+            <h2 id="final-winner-name"></h2>
+            <button class="main-btn" onclick="showRanking()">RANKING</button>
+            <button class="main-btn" onclick="location.reload()" style="background: var(--jet-black);">RECOMEÇAR</button>
+        </div>
+    </div>
+
+    <div id="ranking-screen" class="overlay">
+        <h1 style="color: var(--jet-black); margin-bottom: 5px;">TOP 10 RANKING</h1>
+        <table class="ranking-table">
+            <thead>
+                <tr>
+                    <th class="pos-col">#</th>
+                    <th>JOGADOR</th>
+                    <th class="score-col">PONTOS</th>
+                    <th>DATA</th>
+                </tr>
+            </thead>
+            <tbody id="ranking-body"></tbody>
+        </table>
+        <br>
+       <button class="main-btn" onclick="clearRanking()" style="background: var(--ship-red);">
+    ZERAR RANKING
+</button>
+        <button class="main-btn" onclick="location.reload()" style="background: var(--btn-blue);">VOLTAR AO INÍCIO</button>
+    </div>
+
+    <div class="scene-area">
+       <div id="explosion-flash"></div>
+        <div class="title-text">SALVE O BARCO</div>
+        <div class="penalty-center-container">
+            <div id="penalty-txt" class="penalty-anim">-1</div>
+        </div>
+        <div id="round-player-name"></div> 
+        <div class="score-panel" id="p1-panel">
+            <div id="p1-label" style="font-weight: bold; text-align: center; border-bottom: 1px solid #ccc; text-transform: uppercase;">P1</div>
+            <div id="p1-scores"></div>
+            <div class="total-line">SOMA: <span class="score-val" id="p1-sum">0</span></div>
+        </div>
+        <div class="score-panel" id="p2-panel">
+            <div id="p2-label" style="font-weight: bold; text-align: center; border-bottom: 1px solid #ccc; text-transform: uppercase;">P2</div>
+            <div id="p2-scores"></div>
+            <div class="total-line">SOMA: <span class="score-val" id="p2-sum">0</span></div>
+        </div>
+        <div class="jets-container" id="jets">
+            <div class="jet" id="jet-0">✈︎</div><div class="jet" id="jet-1">✈︎</div><div class="jet" id="jet-2">✈︎</div><div class="jet" id="jet-3">✈︎</div><div class="jet" id="jet-4">✈︎</div>
+        </div>
+        <div class="sea-area">
+            <div class="ship-container" id="ship">
+                <div class="fire-container" id="fire-wrapper">
+                    <span id="fire-1" class="fire-emoji">🔥</span>
+                    <span id="fire-2" class="fire-emoji">🔥</span>
+                    <span id="fire-3" class="fire-emoji">🔥</span>
+                    <span id="fire-4" class="fire-emoji">🔥</span>
+                    <span id="fire-5" class="fire-emoji">🔥</span>
+                </div>
+                <img src="https://images.emojiterra.com/google/noto-emoji/unicode-16.0/color/1024px/1f6a2.png" class="ship-img" alt="Barco">
+            </div>
+        </div>
+    </div>
+    <div class="game-area">
+        <div class="word-display" id="word-container"></div>
+        <div class="keyboard" id="keyboard"></div>
+        <div id="message"></div>
+        <button id="next-player-btn" class="main-btn" style="display:none;"></button>
+    </div>
+</div>
+
+<script>
+let audioCtx = null;
+const qwertyLayout = [
+    ["Q","W","E","R","T","Y","U","I","O","P"],
+    ["A","S","D","F","G","H","J","K","L"],
+    ["Z","X","C","V","B","N","M"]
+];
+const accentMap = { 
+    'A': ['A','Á','À','Ã','Â'], 
+    'E': ['E','É','Ê'], 
+    'I': ['I','Í'], 
+    'O': ['O','Ó','Õ','Ô'], 
+    'U': ['U','Ú'],
+    'C': ['C','Ç']
+};
+
+let desafiante = 1, adivinhador = 2, rodadaP1 = 0, rodadaP2 = 0;
+let scores = { p1: [0,0,0,0,0], p2: [0,0,0,0,0] };
+let roundFailed = { p1: [false,false,false,false,false], p2: [false,false,false,false,false] };
+let p1Name = "", p2Name = "", currentNameFocus = 1;
+let p1Confirmed = false, p2Confirmed = false;
+let palavraSecreta = "", guessedLetters = [], mistakes = 0, currentRoundPoints = 12, isGameOver = false, transitionLock = false;
+
+function showCustomAlert(text) {
+
+    const alertBox = document.getElementById('custom-alert');
+
+    alertBox.innerText = text;
+
+    alertBox.classList.remove('show');
+
+    void alertBox.offsetWidth;
+
+    alertBox.style.display = 'block';
+
+    alertBox.classList.add('show');
+
+    setTimeout(() => {
+
+        alertBox.classList.remove('show');
+
+        alertBox.style.display = 'none';
+
+    }, 1800);
+}function playSfx(type) {
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    if(type === 'hit') { osc.frequency.setValueAtTime(800, now); gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1); osc.start(); osc.stop(now + 0.1); }
+    else if(type === 'miss') { osc.frequency.setValueAtTime(200, now); gain.gain.setValueAtTime(0.1, now); gain.gain.linearRampToValueAtTime(0, now + 0.2); osc.start(); osc.stop(now + 0.2); }
+    else if(type === 'boom') { osc.type = 'square'; osc.frequency.setValueAtTime(60, now); gain.gain.setValueAtTime(0.2, now); gain.gain.linearRampToValueAtTime(0, now + 0.4); osc.start(); osc.stop(now + 0.4); }
+   else if(type === 'dive') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(1200, now);
+    osc.frequency.exponentialRampToValueAtTime(120, now + 0.7);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.linearRampToValueAtTime(0, now + 0.7);
+    osc.start();
+    osc.stop(now + 0.7);
+}
+    else if(type === 'win') { [523, 659, 783].forEach((f, i) => { const o = audioCtx.createOscillator(); const g = audioCtx.createGain(); o.connect(g); g.connect(audioCtx.destination); o.frequency.setValueAtTime(f, now + (i * 0.1)); g.gain.setValueAtTime(0.1, now + (i * 0.1)); g.gain.linearRampToValueAtTime(0, now + (i * 0.1) + 0.2); o.start(now + (i * 0.1)); o.stop(now + (i * 0.1) + 0.2); }); }
+}
+function ativarAudioEIniciar() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    playSfx('hit');
+    document.getElementById('start-screen').style.display = 'none';
+    document.getElementById('names-screen').style.display = 'flex';
+    renderQwertyKeyboard('names-keyboard-container', 'names-accent-container', handleNameInput, null, true, true);
+    updateGoBtnState();
+}
+
+function renderQwertyKeyboard(kbContainerId, accentContainerId, inputHandler, okHandler, withAccents = false, withCedilla = false) {
+    const container = document.getElementById(kbContainerId);
+    container.innerHTML = "";
+    const kb = document.createElement('div');
+    kb.className = 'keyboard';
+    qwertyLayout.forEach((row, i) => {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'kb-row';
+        row.forEach(l => {
+            const btn = document.createElement('button');
+            btn.className = 'key';
+            btn.innerText = l;
+            btn.onclick = () => {
+                if (withAccents && accentMap[l]) { showAccentMenu(accentContainerId, l, inputHandler); } 
+                else { inputHandler(l); playSfx('hit'); }
+            };
+            rowDiv.appendChild(btn);
+        });
+        if (i === 1 && withCedilla) {
+            const btn = document.createElement('button');
+            btn.className = 'key'; btn.innerText = "Ç";
+            btn.onclick = () => { inputHandler("Ç"); playSfx('hit'); };
+            rowDiv.appendChild(btn);
+        }
+        kb.appendChild(rowDiv);
+    });
+    const lastRow = document.createElement('div');
+    lastRow.className = 'kb-row';
+    const backBtn = document.createElement('button');
+    backBtn.className = 'key wide backspace-btn'; backBtn.innerText = "APAGAR";
+    backBtn.onclick = () => { inputHandler('BACKSPACE'); playSfx('miss'); };
+    lastRow.appendChild(backBtn);
+    
+    if(okHandler) {
+        const okBtn = document.createElement('button');
+        okBtn.className = 'key wide ok-btn'; okBtn.innerText = "OK";
+        okBtn.onclick = () => { okHandler(); playSfx('hit'); };
+        lastRow.appendChild(okBtn);
+    }
+    
+    kb.appendChild(lastRow);
+    container.appendChild(kb);
+}
+
+function showAccentMenu(containerId, baseLetter, inputHandler) {
+    const menu = document.getElementById(containerId);
+    menu.innerHTML = ""; menu.style.display = 'flex';
+    accentMap[baseLetter].forEach(accented => {
+        const btn = document.createElement('button');
+        btn.className = 'accent-key'; btn.innerText = accented;
+        btn.onclick = () => { inputHandler(accented); menu.style.display = 'none'; playSfx('hit'); };
+        menu.appendChild(btn);
+    });
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'accent-key'; closeBtn.style.background = '#999'; closeBtn.innerText = "X";
+    closeBtn.onclick = () => menu.style.display = 'none';
+    menu.appendChild(closeBtn);
+}
+
+function handleNameInput(char) {
+
+    if ((currentNameFocus === 1 && p1Confirmed) || (currentNameFocus === 2 && p2Confirmed)) return;
+
+    const display = document.getElementById(`p${currentNameFocus}-name-display`);
+    const btn = document.getElementById(`p${currentNameFocus}-confirm-btn`);
+
+    if (char === 'BACKSPACE') {
+
+        if (display.innerText !== "DIGITE...") {
+
+            display.innerText = display.innerText.slice(0, -1);
+
+            if (display.innerText === "") {
+
+                display.innerText = "DIGITE...";
+
+                btn.style.backgroundColor = "";
+                btn.style.color = "";
+            }
+        }
+
+    } else {
+
+        if (display.innerText === "DIGITE...") {
+            display.innerText = "";
+        }
+
+        if (display.innerText.length < 25) {
+
+            display.innerText += char;
+
+            if(display.innerText.length === 1) {
+
+                btn.style.backgroundColor = "#f1c40f";
+                btn.style.color = "#000";
+            }
+        }
+    }
+}
+function toggleNameConfirm(pNum) {
+    const display = document.getElementById(`p${pNum}-name-display`);
+    const btn = document.getElementById(`p${pNum}-confirm-btn`);
+    const nameVal = display.innerText.trim();
+    if (nameVal === "DIGITE..." || nameVal === "") { playSfx('miss'); return; }
+
+    if (pNum === 1) {
+        p1Confirmed = !p1Confirmed;
+        if (p1Confirmed) {
+            p1Name = nameVal; 
+            btn.innerText = "MUDAR NOME";
+            btn.classList.add('confirmed');
+            btn.style.backgroundColor = "var(--btn-green)";
+            btn.style.color = "#fff";
+            document.getElementById('p1-name-display').classList.remove('active');
+            if (!p2Confirmed) {
+
+    currentNameFocus = 2;
+
+    const p2Display = document.getElementById('p2-name-display');
+
+    if(p2Display.innerText.trim() === "") {
+        p2Display.innerText = "DIGITE...";
+    }
+
+    document.getElementById('p2-name-display').classList.add('active');
+}
+        } else {
+            btn.innerText = "NOME OK";
+            btn.classList.remove('confirmed');
+            btn.style.backgroundColor = "";
+            btn.style.color = "";
+            currentNameFocus = 1; document.getElementById('p2-name-display').classList.remove('active');
+            document.getElementById('p1-name-display').classList.add('active');
+        }
+    } else {
+        p2Confirmed = !p2Confirmed;
+        if (p2Confirmed) {
+            p2Name = nameVal; 
+            btn.innerText = "MUDAR NOME";
+            btn.classList.add('confirmed');
+            btn.style.backgroundColor = "var(--btn-green)";
+            btn.style.color = "#fff";
+            document.getElementById('p2-name-display').classList.remove('active');
+        } else {
+            btn.innerText = "NOME OK";
+            btn.classList.remove('confirmed');
+            btn.style.backgroundColor = "";
+            btn.style.color = "";
+            currentNameFocus = 2; document.getElementById('p1-name-display').classList.remove('active');
+            document.getElementById('p2-name-display').classList.add('active');
+        }
+    }
+    playSfx('hit'); updateGoBtnState();
+}
+
+function updateGoBtnState() {
+    const goBtn = document.getElementById('go-to-game-btn');
+    goBtn.style.backgroundColor = (p1Confirmed && p2Confirmed) ? "var(--btn-green)" : "#999";
+}
+
+function confirmNameStep() {
+    if (!p1Confirmed || !p2Confirmed) { playSfx('miss'); return; }
+    startInputPhase();
+}
+
+function startInputPhase() {
+    document.getElementById('p1-label').innerText = p1Name;
+    document.getElementById('p2-label').innerText = p2Name;
+    document.getElementById('res-p1-name').innerText = p1Name;
+    document.getElementById('res-p2-name').innerText = p2Name;
+    document.getElementById('names-screen').style.display = 'none';
+    document.getElementById('p1-panel').style.display = 'block';
+    document.getElementById('p2-panel').style.display = 'block';
+    renderQwertyKeyboard('input-keyboard-container-inner', 'input-accent-container', handleWordInput, confirmWord, true, true);
+    prepInputPhase();
+}
+
+function handleWordInput(char) {
+    const display = document.getElementById('secret-display');
+    if (char === 'BACKSPACE') { display.innerText = display.innerText.slice(0, -1); } 
+    else if (display.innerText.length < 7) { display.innerText += char; }
+}
+
+function prepInputPhase() {
+    const name = desafiante === 1 ? p1Name : p2Name;
+    document.getElementById('input-screen').style.display = 'flex';
+    document.getElementById('input-instruction').innerText = `${name}, digite a palavra:`;
+    document.getElementById('secret-display').innerText = "";
+}
+
+function confirmWord() {
+    let val = document.getElementById('secret-display').innerText.trim().toUpperCase();
+    if (val.length < 5 || val.length > 7) { showCustomAlert("A PALAVRA DEVE TER ENTRE 5 E 7 LETRAS!");
+playSfx('miss'); return; }
+    palavraSecreta = val; document.getElementById('input-screen').style.display = 'none'; initRound();
+}
+
+function initRound() {
+    guessedLetters = []; mistakes = 0; currentRoundPoints = 12; isGameOver = false;
+    transitionLock = false;
+    const adivNome = adivinhador === 1 ? p1Name : p2Name;
+    document.getElementById('round-player-name').innerText = `${adivNome}: DESCUBRA!`;
+    document.getElementById('message').innerText = "";
+    document.getElementById('ship').classList.remove('sinking');
+    document.getElementById('next-player-btn').style.display = 'none';
+    document.querySelectorAll('.fire-emoji').forEach(f => f.style.display = 'none');
+    const pKey = adivinhador === 1 ? 'p1' : 'p2';
+    const rIdx = adivinhador === 1 ? rodadaP1 : rodadaP2;
+    scores[pKey][rIdx] = 12;
+    const jetsContainer = document.getElementById('jets');
+    const containerWidth = jetsContainer.offsetWidth;
+    document.querySelectorAll('.jet').forEach((j, index) => {
+        j.style.opacity = '1'; j.style.transition = 'none'; j.style.transform = 'none';
+        const offset = (containerWidth * 0.8) / 4;
+        const startX = (index * offset) - (containerWidth * 0.4) + (offset/2) + 15;
+        j.setAttribute('data-original-x', startX);
+    });
+    void jetsContainer.offsetWidth;
+    document.querySelectorAll('.jet').forEach(j => j.style.transition = 'transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 0.3s');
+    updateScoreTables(); renderWord(); renderGameKeyboard();
+}
+
+function renderWord(reveal = false) {
+    const container = document.getElementById('word-container');
+    container.innerHTML = "";
+    [...palavraSecreta].forEach(l => {
+        const slot = document.createElement('div'); slot.className = 'letter-slot';
+        if (guessedLetters.includes(l) || reveal) {
+
+    slot.innerText = l;
+
+    slot.style.animation = 'letterPop 0.35s ease';
+}
+        container.appendChild(slot);
+    });
+}
+
+function renderGameKeyboard() {
+    const kbContainer = document.getElementById('keyboard');
+    kbContainer.innerHTML = "";
+    const kb = document.createElement('div'); kb.className = 'keyboard';
+    qwertyLayout.forEach(row => {
+        const rowDiv = document.createElement('div'); rowDiv.className = 'kb-row';
+        row.forEach(l => {
+            const btn = document.createElement('button'); btn.className = 'key'; btn.innerText = l;
+           btn.onclick = () => {
+                if(isGameOver || transitionLock || btn.disabled) return;
+                btn.disabled = true;
+                let found = false; const searchSet = accentMap[l] ? accentMap[l] : [l];
+                searchSet.forEach(v => { if(palavraSecreta.includes(v)) { guessedLetters.push(v); found = true; } });
+                if(found) { playSfx('hit'); renderWord(); if([...palavraSecreta].every(c => guessedLetters.includes(c))) endRound(true); } 
+                else { currentRoundPoints--; const pKey = adivinhador === 1 ? 'p1' : 'p2'; const rIdx = adivinhador === 1 ? rodadaP1 : rodadaP2; scores[pKey][rIdx] = currentRoundPoints; updateScoreTables(); showPenaltyEffect(); playSfx('miss'); attack(); }
+            };
+            rowDiv.appendChild(btn);
+        });
+        kb.appendChild(rowDiv);
+    });
+    kbContainer.appendChild(kb);
+}
+
+function showPenaltyEffect() {
+    const penaltyTxt = document.getElementById('penalty-txt');
+    penaltyTxt.style.animation = 'none'; void penaltyTxt.offsetWidth;
+    penaltyTxt.style.animation = 'penaltyFly 1.5s ease-in-out forwards';
+}
+
+function triggerExplosionEffects() {
+
+    const flash = document.getElementById('explosion-flash');
+
+    flash.style.animation = 'none';
+    void flash.offsetWidth;
+
+    flash.style.animation = 'flashExplosion 0.35s ease-out';
+
+    const app = document.querySelector('.app-container');
+
+    app.style.animation = 'none';
+    void app.offsetWidth;
+
+    app.style.animation = 'screenShake 0.35s';
+}
+function attack() {
+    const jet = document.getElementById(`jet-${mistakes}`);
+    if(jet) {
+        const originalX = parseFloat(jet.getAttribute('data-original-x')) || 0;
+        playSfx('dive');
+        jet.style.transform = `translate(${-originalX}px, 145px) scale(1.2)`;
+        setTimeout(() => {
+    playSfx('boom');
+
+    triggerExplosionEffects();
+
+    mistakes++;
+
+    document.getElementById(`fire-${mistakes}`).style.display = 'block';
+
+    jet.style.transform = `translate(400px, 145px)`;
+
+    if(mistakes === 5) endRound(false);
+
+}, 600);
+    }
+}
+
+function endRound(win) {
+
+    isGameOver = true;
+    transitionLock = true;
+
+    let pKey = adivinhador === 1 ? 'p1' : 'p2';
+    let rIdx = adivinhador === 1 ? rodadaP1 : rodadaP2;
+
+    const msg = document.getElementById('message');
+
+    if(!win) {
+
+        scores[pKey][rIdx] = 0;
+
+        roundFailed[pKey][rIdx] = true;
+
+        msg.innerText = "AFUNDOU! PASSE O CELULAR PARA O OUTRO JOGADOR.";
+
+        msg.style.color = "red";
+
+        document.getElementById('ship').classList.add('sinking');
+
+        renderWord(true);
+
+    } 
+    
+    else {
+
+        scores[pKey][rIdx] = currentRoundPoints;
+
+        msg.innerText = "SALVOU! PASSE O CELULAR PARA O OUTRO JOGADOR.";
+
+        msg.style.color = "limegreen";
+
+        playSfx('win');
+    }
+    if(adivinhador === 1) rodadaP1++; else rodadaP2++;
+    updateScoreTables(); const btn = document.getElementById('next-player-btn'); btn.style.display = 'inline-block';
+    if (rodadaP1 === 5 && rodadaP2 === 5) { btn.innerText = "RESULTADO FINAL"; btn.onclick = showFinalWinner; } 
+    else { btn.innerText = "PRÓXIMA RODADA"; btn.onclick = rotatePlayers; }
+}
+
+function rotatePlayers() { playSfx('hit'); let temp = desafiante; desafiante = adivinhador; adivinhador = temp; prepInputPhase(); }
+
+function updateScoreTables() {
+    ['p1', 'p2'].forEach(p => {
+        let html = "", sum = 0; const rCurrent = (adivinhador === (p === 'p1' ? 1 : 2)) ? (p === 'p1' ? rodadaP1 : rodadaP2) : -1;
+        scores[p].forEach((s, i) => { const isActive = (!isGameOver && i === rCurrent); const isFailed = roundFailed[p][i]; let classes = "score-line"; if (isActive) classes += " active-round"; if (isFailed) classes += " failed-round"; html += `<div class="${classes}">Rodada ${i+1}: <span class="score-val">${s}</span></div>`; sum += s; });
+        document.getElementById(`${p}-scores`).innerHTML = html; document.getElementById(`${p}-sum`).innerText = sum;
+    });
+}
+
+function showFinalWinner() {
+    playSfx('win'); const s1 = scores.p1.reduce((a,b)=>a+b,0); const s2 = scores.p2.reduce((a,b)=>a+b,0);
+    document.getElementById('final-p1').innerText = s1; document.getElementById('final-p2').innerText = s2;
+    document.getElementById('final-winner-name').innerText = s1 > s2 ? `${p1Name} VENCEU!` : s2 > s1 ? `${p2Name} VENCEU!` : "EMPATE!";
+    saveToRanking(p1Name, s1); saveToRanking(p2Name, s2); document.getElementById('result-screen').style.display = 'flex';
+}
+
+function saveToRanking(name, score) {
+
+    let ranking = JSON.parse(localStorage.getItem('salve_barco_ranking') || '[]');
+
+    ranking.push({
+        name: name,
+        score: score,
+        date: new Date().toLocaleDateString('pt-BR')
+    });
+
+    ranking.sort((a, b) => b.score - a.score);
+
+    ranking = ranking.slice(0, 10);
+
+    localStorage.setItem('salve_barco_ranking', JSON.stringify(ranking));
+}
+
+function showRanking() {
+
+    playSfx('hit');
+
+    const ranking = JSON.parse(localStorage.getItem('salve_barco_ranking') || '[]');
+
+    const body = document.getElementById('ranking-body');
+
+    body.innerHTML = "";
+
+    ranking.forEach((item, index) => {
+
+        const tr = document.createElement('tr');
+
+        tr.innerHTML = `
+            <td class="pos-col">${index + 1}º</td>
+            <td>${item.name}</td>
+            <td class="score-col">${item.score}</td>
+            <td>${item.date || "-"}</td>
+        `;
+
+        body.appendChild(tr);
+    });
+
+    for(let i = ranking.length; i < 10; i++) {
+
+        const tr = document.createElement('tr');
+
+        tr.innerHTML = `
+            <td class="pos-col">${i + 1}º</td>
+            <td style="color:#ccc">---</td>
+            <td class="score-col" style="color:#ccc">0</td>
+            <td style="color:#ccc">--/--/----</td>
+        `;
+
+        body.appendChild(tr);
+    }
+
+    document.getElementById('result-screen').style.display = 'none';
+
+    document.getElementById('ranking-screen').style.display = 'flex';
+}
+function clearRanking() {
+
+    const confirmar = confirm("Tem certeza que deseja apagar todo o ranking?");
+
+    if(confirmar) {
+
+        localStorage.removeItem('salve_barco_ranking');
+
+        showRanking();
+
+        playSfx('boom');
+    }
+}
+</script>
+</body>
+</html>
